@@ -45,7 +45,20 @@ def build_index(records, key):
     Example: records with ids A, B, A  ->  ({"A": ..., "B": ...}, ["A"])
     Target: expected O(n) time.
     """
-    raise NotImplementedError("Part 1: build_index")
+    index = {}
+    duplicates = []
+    duplicate_set = set()
+
+    for record in records:
+        value = record[key]
+        if value in index:
+            if value not in duplicate_set:
+                duplicates.append(value)
+                duplicate_set.add(value)
+        else:
+            index[value] = record
+
+    return index, duplicates
 
 
 # =====================================================================
@@ -61,7 +74,35 @@ def merge_sort(items, key=lambda x: x):
               (when the keys are equal, take from the LEFT half -> stable)
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 2: merge_sort")
+    n = len(items)
+    if n <= 1:
+        return list(items)
+
+    mid = n // 2
+    left = merge_sort(items[:mid], key)
+    right = merge_sort(items[mid:], key)
+
+    merged = []
+    i = 0
+    j = 0
+
+    while i < len(left) and j < len(right):
+        if key(left[i]) <= key(right[j]):
+            merged.append(left[i])
+            i += 1
+        else:
+            merged.append(right[j])
+            j += 1
+
+    while i < len(left):
+        merged.append(left[i])
+        i += 1
+
+    while j < len(right):
+        merged.append(right[j])
+        j += 1
+
+    return merged
 
 
 def lower_bound(sorted_items, target, key=lambda x: x):
@@ -73,7 +114,17 @@ def lower_bound(sorted_items, target, key=lambda x: x):
     Example: [1, 3, 3, 5, 9] with target 3 -> 1,  target 4 -> 3,  target 10 -> 5
     Target: O(log n).  Keep two pointers lo, hi and halve the range each step.
     """
-    raise NotImplementedError("Part 2: lower_bound")
+    lo = 0
+    hi = len(sorted_items)
+
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if key(sorted_items[mid]) < target:
+            lo = mid + 1
+        else:
+            hi = mid
+
+    return lo
 
 
 # =====================================================================
@@ -98,18 +149,59 @@ class MinHeap:
 
     def push(self, priority, item):
         """Add an item. Append at the end, then 'bubble up'. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.push")
+        entry = (priority, self._count, item)
+        self._count += 1
+        self._a.append(entry)
+
+        child = len(self._a) - 1
+        while child > 0:
+            parent = (child - 1) // 2
+            if self._a[parent][:2] <= self._a[child][:2]:
+                break
+            self._a[parent], self._a[child] = self._a[child], self._a[parent]
+            child = parent
 
     def peek(self):
         """Return (priority, item) with the smallest priority without removing it.
         Raise IndexError if the heap is empty. O(1)."""
-        raise NotImplementedError("Part 3: MinHeap.peek")
+        if not self._a:
+            raise IndexError("peek from empty MinHeap")
+        priority, _, item = self._a[0]
+        return priority, item
 
     def pop(self):
         """Remove and return (priority, item) with the smallest priority.
         Move the last entry to the top, then 'bubble down'.
         Raise IndexError if the heap is empty. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.pop")
+        if not self._a:
+            raise IndexError("pop from empty MinHeap")
+
+        root = self._a[0]
+        last = self._a.pop()
+
+        if self._a:
+            self._a[0] = last
+            parent = 0
+            size = len(self._a)
+
+            while True:
+                left = 2 * parent + 1
+                right = left + 1
+                smallest = parent
+
+                if left < size and self._a[left][:2] < self._a[smallest][:2]:
+                    smallest = left
+                if right < size and self._a[right][:2] < self._a[smallest][:2]:
+                    smallest = right
+
+                if smallest == parent:
+                    break
+
+                self._a[parent], self._a[smallest] = self._a[smallest], self._a[parent]
+                parent = smallest
+
+        priority, _, item = root
+        return priority, item
 
 
 # =====================================================================
@@ -128,7 +220,20 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 4: greedy_select")
+    ranked = merge_sort(items, key=lambda item: -(item["value"] / item["weight"]))
+
+    chosen_ids = []
+    total_value = 0
+    total_weight = 0
+
+    for item in ranked:
+        weight = item["weight"]
+        if total_weight + weight <= capacity:
+            chosen_ids.append(item["id"])
+            total_weight += weight
+            total_value += item["value"]
+
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
@@ -146,7 +251,35 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    n = len(items)
+    capacity = max(0, capacity)
+
+    best = [[0 for _ in range(capacity + 1)] for _ in range(n + 1)]
+
+    for i in range(1, n + 1):
+        weight = items[i - 1]["weight"]
+        value = items[i - 1]["value"]
+
+        for c in range(capacity + 1):
+            best[i][c] = best[i - 1][c]
+            if weight <= c:
+                take_value = best[i - 1][c - weight] + value
+                if take_value > best[i][c]:
+                    best[i][c] = take_value
+
+    chosen_indices = []
+    c = capacity
+    for i in range(n, 0, -1):
+        if best[i][c] != best[i - 1][c]:
+            chosen_indices.append(i - 1)
+            c -= items[i - 1]["weight"]
+
+    chosen_indices.reverse()
+    chosen_ids = [items[i]["id"] for i in chosen_indices]
+    total_weight = sum(items[i]["weight"] for i in chosen_indices)
+    total_value = sum(items[i]["value"] for i in chosen_indices)
+
+    return chosen_ids, total_value, total_weight
 
 
 # =====================================================================
@@ -162,7 +295,23 @@ def bfs_reachable(graph, start, blocked_edge=None):
     Return a dict  node -> number of hops from start  for every reachable node
     (start itself has 0). Use collections.deque as the queue. Target: O(V + E).
     """
-    raise NotImplementedError("Part 6: bfs_reachable")
+    distances = {start: 0}
+    queue = deque([start])
+
+    while queue:
+        current = queue.popleft()
+
+        for neighbor, _weight in graph.get(current, []):
+            if blocked_edge is not None:
+                u, v = blocked_edge
+                if (current == u and neighbor == v) or (current == v and neighbor == u):
+                    continue
+
+            if neighbor not in distances:
+                distances[neighbor] = distances[current] + 1
+                queue.append(neighbor)
+
+    return distances
 
 
 def dijkstra(graph, start):
@@ -173,7 +322,28 @@ def dijkstra(graph, start):
       prev[node] : the node just before it on that path (prev[start] = None)
     Only reachable nodes appear in dist and prev. Target: O((V + E) log V).
     """
-    raise NotImplementedError("Part 6: dijkstra")
+    dist = {start: 0}
+    prev = {start: None}
+    heap = MinHeap()
+    heap.push(0, start)
+
+    while len(heap) > 0:
+        current_distance, current = heap.pop()
+
+        if current_distance != dist.get(current):
+            continue
+
+        for neighbor, weight in graph.get(current, []):
+            if weight < 0:
+                raise ValueError("Dijkstra requires non-negative edge weights")
+
+            new_distance = current_distance + weight
+            if neighbor not in dist or new_distance < dist[neighbor]:
+                dist[neighbor] = new_distance
+                prev[neighbor] = current
+                heap.push(new_distance, neighbor)
+
+    return dist, prev
 
 
 def path_to(prev, target):
@@ -198,7 +368,55 @@ def mst_kruskal(nodes, edges):
     in different components. Return (tree_edges, total_cost), tree_edges as
     (u, v, cost) in the order added. Target: O(E log E).
     """
-    raise NotImplementedError("Part 6: mst_kruskal")
+    parent = {}
+    rank = {}
+
+    for node in nodes:
+        parent[node] = node
+        rank[node] = 0
+    for u, v, _cost in edges:
+        if u not in parent:
+            parent[u] = u
+            rank[u] = 0
+        if v not in parent:
+            parent[v] = v
+            rank[v] = 0
+
+    def find(node):
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    def union(u, v):
+        root_u = find(u)
+        root_v = find(v)
+
+        if root_u == root_v:
+            return False
+
+        if rank[root_u] < rank[root_v]:
+            parent[root_u] = root_v
+        elif rank[root_u] > rank[root_v]:
+            parent[root_v] = root_u
+        else:
+            parent[root_v] = root_u
+            rank[root_u] += 1
+
+        return True
+
+    ordered_edges = merge_sort(edges, key=lambda edge: edge[2])
+    tree_edges = []
+    total_cost = 0
+
+    for u, v, cost in ordered_edges:
+        if union(u, v):
+            tree_edges.append((u, v, cost))
+            total_cost += cost
+            if len(tree_edges) == len(parent) - 1:
+                break
+
+    return tree_edges, total_cost
 
 
 # =====================================================================
@@ -214,7 +432,43 @@ def kmp_search(text, pattern):
     2) scan the text once, never moving backwards in the text
     Target: O(n + m).  Do not use str.find, str.index, `in` on strings, or re.
     """
-    raise NotImplementedError("Part 7: kmp_search")
+    if pattern == "":
+        return []
+
+    m = len(pattern)
+    fail = [0] * m
+    prefix_length = 0
+    i = 1
+
+    while i < m:
+        if pattern[i] == pattern[prefix_length]:
+            prefix_length += 1
+            fail[i] = prefix_length
+            i += 1
+        elif prefix_length > 0:
+            prefix_length = fail[prefix_length - 1]
+        else:
+            fail[i] = 0
+            i += 1
+
+    matches = []
+    text_index = 0
+    pattern_index = 0
+
+    while text_index < len(text):
+        if text[text_index] == pattern[pattern_index]:
+            text_index += 1
+            pattern_index += 1
+
+            if pattern_index == m:
+                matches.append(text_index - m)
+                pattern_index = fail[pattern_index - 1]
+        elif pattern_index > 0:
+            pattern_index = fail[pattern_index - 1]
+        else:
+            text_index += 1
+
+    return matches
 
 
 # =====================================================================
@@ -234,7 +488,21 @@ def tour_brute_force(start, stops, dist):
     (do not repeat start at the end). If stops is empty return ([start], 0).
     Target: O(n!) - only for about 9 stops or fewer.
     """
-    raise NotImplementedError("Part 8: tour_brute_force")
+    if not stops:
+        return [start], 0
+
+    best_order = None
+    best_cost = None
+
+    for arrangement in permutations(stops):
+        order = [start] + list(arrangement)
+        cost = tour_cost(order, dist)
+
+        if best_cost is None or cost < best_cost:
+            best_order = order
+            best_cost = cost
+
+    return best_order, best_cost
 
 
 def tour_heuristic(start, stops, dist):
@@ -246,7 +514,45 @@ def tour_heuristic(start, stops, dist):
        reversal helps
     Return (order, cost) in the same format as tour_brute_force.
     """
-    raise NotImplementedError("Part 8: tour_heuristic")
+    if not stops:
+        return [start], 0
+
+    unvisited = list(stops)
+    order = [start]
+    current = start
+
+    while unvisited:
+        nearest_index = 0
+        nearest_cost = dist[current][unvisited[0]]
+
+        for i in range(1, len(unvisited)):
+            candidate_cost = dist[current][unvisited[i]]
+            if candidate_cost < nearest_cost:
+                nearest_cost = candidate_cost
+                nearest_index = i
+
+        current = unvisited.pop(nearest_index)
+        order.append(current)
+
+    # First-improvement 2-opt. Keep the starting node fixed.
+    improved = True
+    while improved:
+        improved = False
+        current_cost = tour_cost(order, dist)
+
+        for i in range(1, len(order) - 1):
+            for j in range(i + 1, len(order)):
+                candidate = order[:i] + list(reversed(order[i:j + 1])) + order[j + 1:]
+                candidate_cost = tour_cost(candidate, dist)
+
+                if candidate_cost < current_cost:
+                    order = candidate
+                    improved = True
+                    break
+            if improved:
+                break
+
+    return order, tour_cost(order, dist)
 
 
 # =====================================================================
