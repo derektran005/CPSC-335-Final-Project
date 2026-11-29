@@ -20,7 +20,6 @@ RULES (checked by check_project.py):
   * Do not change any function name or its inputs/outputs. The app and the
     tests depend on them.
 
-Delete each `raise NotImplementedError(...)` line when you write that function.
 Run  python check_project.py  to see which parts pass.
 """
 
@@ -47,11 +46,12 @@ def build_index(records, key):
     """
     index = {}
     duplicates = []
-    duplicate_set = set()
+    duplicate_set = set()     # O(1) check so each duplicate is listed only once
 
     for record in records:
         value = record[key]
         if value in index:
+            # Seen before: keep the first record, just note the duplicate key.
             if value not in duplicate_set:
                 duplicates.append(value)
                 duplicate_set.add(value)
@@ -76,17 +76,20 @@ def merge_sort(items, key=lambda x: x):
     """
     n = len(items)
     if n <= 1:
-        return list(items)
+        return list(items)    # base case: copy so we always return a NEW list
 
+    # Divide: sort each half recursively.
     mid = n // 2
     left = merge_sort(items[:mid], key)
     right = merge_sort(items[mid:], key)
 
+    # Conquer: merge the two sorted halves.
     merged = []
     i = 0
     j = 0
 
     while i < len(left) and j < len(right):
+        # "<=" takes from the left half on ties, which keeps the sort stable.
         if key(left[i]) <= key(right[j]):
             merged.append(left[i])
             i += 1
@@ -94,6 +97,7 @@ def merge_sort(items, key=lambda x: x):
             merged.append(right[j])
             j += 1
 
+    # One half is used up; copy whatever is left of the other.
     while i < len(left):
         merged.append(left[i])
         i += 1
@@ -114,15 +118,16 @@ def lower_bound(sorted_items, target, key=lambda x: x):
     Example: [1, 3, 3, 5, 9] with target 3 -> 1,  target 4 -> 3,  target 10 -> 5
     Target: O(log n).  Keep two pointers lo, hi and halve the range each step.
     """
+    # Invariant: the answer is always in the range [lo, hi].
     lo = 0
     hi = len(sorted_items)
 
     while lo < hi:
         mid = (lo + hi) // 2
         if key(sorted_items[mid]) < target:
-            lo = mid + 1
+            lo = mid + 1      # mid is too small, so the answer is to its right
         else:
-            hi = mid
+            hi = mid          # mid could be the answer; keep it in range
 
     return lo
 
@@ -149,15 +154,18 @@ class MinHeap:
 
     def push(self, priority, item):
         """Add an item. Append at the end, then 'bubble up'. O(log n)."""
+        # The counter breaks ties (first pushed comes out first) and means we
+        # never have to compare the items themselves, which may be dicts.
         entry = (priority, self._count, item)
         self._count += 1
         self._a.append(entry)
 
+        # Bubble up: swap with the parent while the new entry is smaller.
         child = len(self._a) - 1
         while child > 0:
             parent = (child - 1) // 2
             if self._a[parent][:2] <= self._a[child][:2]:
-                break
+                break         # heap order restored
             self._a[parent], self._a[child] = self._a[child], self._a[parent]
             child = parent
 
@@ -179,6 +187,7 @@ class MinHeap:
         root = self._a[0]
         last = self._a.pop()
 
+        # Move the last entry to the top, then bubble it down.
         if self._a:
             self._a[0] = last
             parent = 0
@@ -189,13 +198,14 @@ class MinHeap:
                 right = left + 1
                 smallest = parent
 
+                # Find the smallest of the parent and its (up to two) children.
                 if left < size and self._a[left][:2] < self._a[smallest][:2]:
                     smallest = left
                 if right < size and self._a[right][:2] < self._a[smallest][:2]:
                     smallest = right
 
                 if smallest == parent:
-                    break
+                    break     # parent is smaller than both children: done
 
                 self._a[parent], self._a[smallest] = self._a[smallest], self._a[parent]
                 parent = smallest
@@ -220,12 +230,15 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
+    # Negate the ratio so our ascending merge_sort gives highest ratio first.
+    # merge_sort is stable, so equal ratios stay in their original order.
     ranked = merge_sort(items, key=lambda item: -(item["value"] / item["weight"]))
 
     chosen_ids = []
     total_value = 0
     total_weight = 0
 
+    # Take every item that still fits. Greedy never goes back on a choice.
     for item in ranked:
         weight = item["weight"]
         if total_weight + weight <= capacity:
@@ -252,8 +265,9 @@ def dp_select(items, capacity):
     as the items list. Target: O(n * capacity) time.
     """
     n = len(items)
-    capacity = max(0, capacity)
+    capacity = max(0, capacity)   # a negative capacity means nothing fits
 
+    # best[i][c] = best value using the first i items with capacity c.
     best = [[0 for _ in range(capacity + 1)] for _ in range(n + 1)]
 
     for i in range(1, n + 1):
@@ -261,12 +275,14 @@ def dp_select(items, capacity):
         value = items[i - 1]["value"]
 
         for c in range(capacity + 1):
-            best[i][c] = best[i - 1][c]
-            if weight <= c:
+            best[i][c] = best[i - 1][c]               # option 1: skip item i
+            if weight <= c:                           # option 2: take item i
                 take_value = best[i - 1][c - weight] + value
                 if take_value > best[i][c]:
                     best[i][c] = take_value
 
+    # Walk back from best[n][capacity]: if the value changed at row i,
+    # item i must have been taken, so subtract its weight and keep going.
     chosen_indices = []
     c = capacity
     for i in range(n, 0, -1):
@@ -274,7 +290,7 @@ def dp_select(items, capacity):
             chosen_indices.append(i - 1)
             c -= items[i - 1]["weight"]
 
-    chosen_indices.reverse()
+    chosen_indices.reverse()      # walked backwards, so flip to list order
     chosen_ids = [items[i]["id"] for i in chosen_indices]
     total_weight = sum(items[i]["weight"] for i in chosen_indices)
     total_value = sum(items[i]["value"] for i in chosen_indices)
@@ -295,18 +311,20 @@ def bfs_reachable(graph, start, blocked_edge=None):
     Return a dict  node -> number of hops from start  for every reachable node
     (start itself has 0). Use collections.deque as the queue. Target: O(V + E).
     """
-    distances = {start: 0}
-    queue = deque([start])
+    distances = {start: 0}        # doubles as the "visited" set
+    queue = deque([start])        # FIFO queue: explores level by level
 
     while queue:
         current = queue.popleft()
 
         for neighbor, _weight in graph.get(current, []):
+            # Skip the broken edge in either direction (the graph is undirected).
             if blocked_edge is not None:
                 u, v = blocked_edge
                 if (current == u and neighbor == v) or (current == v and neighbor == u):
                     continue
 
+            # First time we reach a node is by the fewest hops.
             if neighbor not in distances:
                 distances[neighbor] = distances[current] + 1
                 queue.append(neighbor)
@@ -330,6 +348,7 @@ def dijkstra(graph, start):
     while len(heap) > 0:
         current_distance, current = heap.pop()
 
+        # Lazy deletion: skip stale heap entries for nodes we already improved.
         if current_distance != dist.get(current):
             continue
 
@@ -337,6 +356,7 @@ def dijkstra(graph, start):
             if weight < 0:
                 raise ValueError("Dijkstra requires non-negative edge weights")
 
+            # Relax the edge: is going through `current` a shorter way?
             new_distance = current_distance + weight
             if neighbor not in dist or new_distance < dist[neighbor]:
                 dist[neighbor] = new_distance
@@ -368,13 +388,14 @@ def mst_kruskal(nodes, edges):
     in different components. Return (tree_edges, total_cost), tree_edges as
     (u, v, cost) in the order added. Target: O(E log E).
     """
+    # Union-find: every node starts in its own component.
     parent = {}
     rank = {}
 
     for node in nodes:
         parent[node] = node
         rank[node] = 0
-    for u, v, _cost in edges:
+    for u, v, _cost in edges:     # in case an edge names a node not in `nodes`
         if u not in parent:
             parent[u] = u
             rank[u] = 0
@@ -383,6 +404,7 @@ def mst_kruskal(nodes, edges):
             rank[v] = 0
 
     def find(node):
+        # Follow parents to the root; path halving keeps the trees short.
         while parent[node] != node:
             parent[node] = parent[parent[node]]
             node = parent[node]
@@ -393,8 +415,9 @@ def mst_kruskal(nodes, edges):
         root_v = find(v)
 
         if root_u == root_v:
-            return False
+            return False      # same component: this edge would make a cycle
 
+        # Union by rank: hang the shorter tree under the taller one.
         if rank[root_u] < rank[root_v]:
             parent[root_u] = root_v
         elif rank[root_u] > rank[root_v]:
@@ -405,6 +428,7 @@ def mst_kruskal(nodes, edges):
 
         return True
 
+    # Cheapest edges first; keep an edge only if it joins two components.
     ordered_edges = merge_sort(edges, key=lambda edge: edge[2])
     tree_edges = []
     total_cost = 0
@@ -414,7 +438,7 @@ def mst_kruskal(nodes, edges):
             tree_edges.append((u, v, cost))
             total_cost += cost
             if len(tree_edges) == len(parent) - 1:
-                break
+                break         # a spanning tree on V nodes has V - 1 edges
 
     return tree_edges, total_cost
 
@@ -435,6 +459,8 @@ def kmp_search(text, pattern):
     if pattern == "":
         return []
 
+    # Step 1: failure table. prefix_length = length of the current matched
+    # prefix that is also a suffix.
     m = len(pattern)
     fail = [0] * m
     prefix_length = 0
@@ -446,11 +472,12 @@ def kmp_search(text, pattern):
             fail[i] = prefix_length
             i += 1
         elif prefix_length > 0:
-            prefix_length = fail[prefix_length - 1]
+            prefix_length = fail[prefix_length - 1]   # fall back, don't move i
         else:
             fail[i] = 0
             i += 1
 
+    # Step 2: scan the text. text_index only moves forward, so this is O(n).
     matches = []
     text_index = 0
     pattern_index = 0
@@ -462,8 +489,10 @@ def kmp_search(text, pattern):
 
             if pattern_index == m:
                 matches.append(text_index - m)
+                # Keep the overlap so matches like "aa" in "aaaa" are all found.
                 pattern_index = fail[pattern_index - 1]
         elif pattern_index > 0:
+            # Mismatch: reuse what we already matched instead of re-reading text.
             pattern_index = fail[pattern_index - 1]
         else:
             text_index += 1
@@ -494,6 +523,8 @@ def tour_brute_force(start, stops, dist):
     best_order = None
     best_cost = None
 
+    # Try all n! orders of the stops; start is fixed so we don't count
+    # the same loop starting at a different place.
     for arrangement in permutations(stops):
         order = [start] + list(arrangement)
         cost = tour_cost(order, dist)
@@ -517,6 +548,7 @@ def tour_heuristic(start, stops, dist):
     if not stops:
         return [start], 0
 
+    # Step 1: nearest neighbor builds a quick starting tour.
     unvisited = list(stops)
     order = [start]
     current = start
@@ -534,7 +566,9 @@ def tour_heuristic(start, stops, dist):
         current = unvisited.pop(nearest_index)
         order.append(current)
 
-    # First-improvement 2-opt. Keep the starting node fixed.
+    # Step 2: 2-opt. Reversing order[i..j] swaps two edges of the tour; that
+    # removes crossings. Take the first reversal that helps and start over.
+    # i starts at 1 so start stays first.
     improved = True
     while improved:
         improved = False
