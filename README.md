@@ -5,6 +5,8 @@ When outages pile up across a city, GridRestore decides which ones a crew fixes 
 
 Built for CPSC 335 Algorithm Engineering at Cal State Fullerton (Fall 2026) by Derek Tran and Darius Majd. All data is simulated.
 
+**Live app:** https://cpsc-335-final-project-owpams66kqrpcs4fdmlexm.streamlit.app/
+
 ## What it does
 
 | Tab | Real-world question | Algorithm | Time |
@@ -18,7 +20,7 @@ Built for CPSC 335 Algorithm Engineering at Cal State Fullerton (Fall 2026) by D
 | 7 · Crew route | Shortest loop through a crew's outages (TSP) | Brute force vs nearest neighbor + 2-opt | O(n!) vs ≈O(n²) per pass |
 | 8 · Speed report | Does the measured time match the Big-O? | Doubling test | |
 
-All algorithms live in [`core.py`](core.py) and use no built-in shortcuts (`sorted`, `heapq`, `bisect`, `re`, `str.find`, etc.).
+All algorithms live in [`core.py`](GridRestore/core.py) and use no built-in shortcuts (`sorted`, `heapq`, `bisect`, `re`, `str.find`, etc.).
 
 ## Highlights
 
@@ -30,6 +32,7 @@ All algorithms live in [`core.py`](core.py) and use no built-in shortcuts (`sort
 Requires Python 3.10 or newer.
 
 ```
+cd GridRestore
 pip install -r requirements.txt
 streamlit run app.py          # opens the app in your browser
 python check_project.py       # self-check of every part
@@ -40,6 +43,8 @@ python -m pytest -q           # public tests
 On Mac use `pip3` / `python3`. If `streamlit` is not found, use `python -m streamlit run app.py`.
 
 ## Project layout
+
+All files below are in the `GridRestore/` folder.
 
 | File | Purpose |
 |---|---|
