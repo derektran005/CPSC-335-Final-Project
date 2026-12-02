@@ -1,10 +1,7 @@
-# GridRestore ⚡
+# GridRestore
 
-**A power restoration planner for after a Southern California windstorm.** When outages pile up across a city, GridRestore decides which ones a crew fixes first, plans a crew's shift for the most impact, finds which homes go dark when a line breaks, flags urgent customer texts, and routes a crew through its jobs. Every decision runs on an algorithm we wrote from scratch in Python.
-
-**Live app:** https://YOUR-APP.streamlit.app  <!-- TODO: paste your Streamlit link -->
-
-![GridRestore screenshot](docs/screenshot.png)  <!-- TODO: add a screenshot at docs/screenshot.png -->
+**A power restoration planner for after a Southern California windstorm.** 
+When outages pile up across a city, GridRestore decides which ones a crew fixes first, plans a crew's shift for the most impact, finds which homes go dark when a line breaks, flags urgent customer texts, and routes a crew through its jobs. Every decision runs on an algorithm we wrote from scratch in Python.
 
 Built for CPSC 335 Algorithm Engineering at Cal State Fullerton (Fall 2026) by Derek Tran and Darius Majd. All data is simulated.
 
